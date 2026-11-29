@@ -1,48 +1,48 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Metro City — First Person Drive</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Metro City — Realistic Drive</title>
 <style>
-*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#8fc5e8;color:white;font-family:Arial,sans-serif}canvas{display:block;width:100vw;height:100vh}#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 5px #000}#brand{position:absolute;top:18px;left:20px;font-weight:900;letter-spacing:2px;font-size:20px}#brand small{display:block;font-size:10px;color:#c8edff;letter-spacing:3px;margin-top:4px}#stats{position:absolute;right:20px;top:18px;text-align:right;font-weight:bold;line-height:1.8}#mission{position:absolute;bottom:20px;left:20px;background:#071522bb;padding:12px 15px;border-left:4px solid #ffd34e;border-radius:5px;font-size:13px}#mission b{color:#ffd34e}#help{position:absolute;top:20px;left:50%;transform:translateX(-50%);background:#071522aa;padding:8px 12px;border-radius:20px;font-size:12px;white-space:nowrap}#toast{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%);font-size:23px;font-weight:900;color:#ffe36b;opacity:0}#mobile{position:absolute;bottom:20px;right:20px;display:none;gap:8px;pointer-events:auto}button{background:#102d42dd;color:white;border:1px solid #a6dcff;border-radius:12px;padding:16px;font-weight:bold;font-size:17px}@media(max-width:700px){#mobile{display:flex}#help{top:75px;font-size:10px}#mission{bottom:95px;font-size:11px}#stats{font-size:12px}}
-</style></head><body><canvas id="game"></canvas><div id="hud"><div id="brand">METRO CITY <small>FIRST-PERSON DRIVE</small></div><div id="help">W / ↑ ACCELERATE · S / ↓ BRAKE · A D / ← → STEER · SHIFT BOOST</div><div id="stats">CASH: $<span id="cash">0</span><br>SPEED: <span id="speed">0</span> km/h<br>DELIVERIES: <span id="done">0</span>/5</div><div id="mission"><b>★ CITY DELIVERY</b><br><span id="task">Follow the road and pass through the glowing checkpoint.</span></div><div id="toast">DELIVERY COMPLETE!</div><div id="mobile"><button data-k="ArrowLeft">◀</button><button data-k="ArrowUp">▲</button><button data-k="ArrowRight">▶</button><button data-k="ArrowDown">▼</button></div></div>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#17232b;font-family:Arial,sans-serif;color:#fff}canvas{display:block;width:100vw;height:100vh}#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 5px #000}#brand{position:absolute;top:17px;left:20px;font-weight:900;letter-spacing:3px;font-size:19px}#brand small{display:block;color:#c6d8df;font-size:9px;letter-spacing:3px;margin-top:4px}#stats{position:absolute;right:20px;top:17px;text-align:right;font-weight:bold;line-height:1.8;font-size:13px}#mission{position:absolute;left:20px;bottom:20px;background:#08131bd9;padding:11px 14px;border-left:3px solid #e8c66c;border-radius:4px;font-size:12px;max-width:260px}#mission b{color:#f0d17b}#help{position:absolute;top:18px;left:50%;transform:translateX(-50%);background:#08131bbd;padding:8px 13px;border:1px solid #ffffff30;border-radius:20px;font-size:11px;white-space:nowrap}#toast{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%);font-size:22px;font-weight:900;color:#ffe18a;opacity:0;transition:opacity .2s}#mobile{position:absolute;bottom:18px;right:16px;display:none;gap:7px;pointer-events:auto}button{background:#101f2bd9;color:white;border:1px solid #d8e5ec88;border-radius:12px;padding:14px 17px;font-weight:bold;font-size:18px;touch-action:none}@media(max-width:720px){#mobile{display:flex}#help{top:70px;font-size:9px}#mission{bottom:88px;font-size:10px;max-width:210px}#stats{font-size:11px}#brand{font-size:15px}}
+</style></head><body><canvas id="game"></canvas><div id="hud"><div id="brand">METRO CITY<small>HIGHWAY DRIVE • FREE ROAM</small></div><div id="help">W / ↑ DRIVE · S / ↓ BRAKE · A D / ← → STEER · SHIFT BOOST</div><div id="stats">CASH: $<span id="cash">0</span><br>SPEED: <span id="speed">0</span> km/h<br>CHECKPOINTS: <span id="done">0</span>/5</div><div id="mission"><b>✦ CITY DELIVERY</b><br><span id="task">Drive through the golden checkpoint gates. Avoid traffic and enjoy the city.</span></div><div id="toast">CHECKPOINT PASSED  +$250</div><div id="mobile"><button data-k="ArrowLeft">◀</button><button data-k="ArrowUp">▲</button><button data-k="ArrowRight">▶</button><button data-k="ArrowDown">▼</button></div></div>
 <script>
-(()=>{
-const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');let W,H,dpr;
-function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
-let keys={},speed=0,playerX=0,worldZ=0,cash=0,done=0,frame=0,checkpoint=850;
-const skyline=Array.from({length:55},()=>({x:Math.random(),w:.02+Math.random()*.045,h:.06+Math.random()*.22,color:['#657985','#7b858a','#a0a5a2','#586c78'][Math.floor(Math.random()*4)]}));
-const trees=Array.from({length:45},(_,i)=>({side:i%2?1:-1,z:Math.random()*1800,size:.7+Math.random()*.8}));
-const cars=Array.from({length:12},(_,i)=>({x:(Math.random()-.5)*1.4,z:250+Math.random()*1500,color:['#db594b','#e8c35a','#4a9cc5','#ddd','#4a9a6a'][i%5]}));
-function polygon(points,color){ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.closePath();ctx.fill()}
-function draw(){
- let horizon=H*.42;let sky=ctx.createLinearGradient(0,0,0,horizon);sky.addColorStop(0,'#62a8d5');sky.addColorStop(1,'#d4e8e8');ctx.fillStyle=sky;ctx.fillRect(0,0,W,horizon);
- ctx.fillStyle='#e6d18a';ctx.beginPath();ctx.arc(W*.78,H*.15,35,0,7);ctx.fill();
- skyline.forEach(b=>{let x=b.x*W;let h=b.h*H;ctx.fillStyle=b.color;ctx.fillRect(x,horizon-h,b.w*W,h);ctx.fillStyle='#d9d2a7';for(let yy=horizon-h+10;yy<horizon-8;yy+=17)for(let xx=x+5;xx<x+b.w*W-5;xx+=12)ctx.fillRect(xx,yy,5,7)});
- ctx.fillStyle='#567c50';ctx.fillRect(0,horizon,W,H-horizon);
- // road perspective
- polygon([[W*.43,horizon],[W*.57,horizon],[W*1.1,H],[W*-.1,H]],'#343a3f');
- polygon([[W*.43,horizon],[W*.435,horizon],[W*.08,H],[W*.02,H]],'#d4c58b');polygon([[W*.565,horizon],[W*.57,horizon],[W*.98,H],[W*.92,H]],'#d4c58b');
- // moving dashed center lines
- for(let i=0;i<14;i++){let z=(i*90-(worldZ%1260)+1260)%1260;let p=z/1260;let y=horizon+p*p*(H-horizon);let half=(W*.005+p*W*.012);let x=W/2;ctx.fillStyle='#f4e8b4';ctx.fillRect(x-half,y,half*2,Math.max(2,p*42))}
- // roadside trees and lamp-like objects
- trees.forEach(t=>{let z=(t.z-worldZ%1800+1800)%1800;let p=1-z/1800;if(p<.02)return;let y=horizon+(p*p)*(H-horizon),roadHalf=W*(.07+p*.48),x=W/2+t.side*(roadHalf+W*(.04+p*.1));let s=(.2+p*1.6)*t.size;ctx.fillStyle='#5b4635';ctx.fillRect(x-4*s,y-35*s,8*s,35*s);ctx.fillStyle='#245c37';ctx.beginPath();ctx.arc(x,y-43*s,20*s,0,7);ctx.fill();ctx.fillStyle='#347548';ctx.beginPath();ctx.arc(x-8*s,y-51*s,13*s,0,7);ctx.fill()});
- // distant traffic
- cars.forEach(car=>{let z=(car.z-worldZ%1800+1800)%1800,p=1-z/1800;if(p<.03)return;let y=horizon+p*p*(H-horizon),rw=W*(.07+p*.48),x=W/2+car.x*rw*.7,s=.15+p*1.15;ctx.fillStyle='#161a1e';ctx.fillRect(x-20*s,y-17*s,40*s,19*s);ctx.fillStyle=car.color;ctx.fillRect(x-18*s,y-20*s,36*s,14*s);ctx.fillStyle='#b9e4ee';ctx.fillRect(x-8*s,y-18*s,16*s,8*s)});
- // checkpoint gate ahead
- let remain=checkpoint-worldZ;if(remain<0){checkpoint+=1800;remain=checkpoint-worldZ}
- let p=1-remain/1000;if(p>.04&&p<1){let y=horizon+p*p*(H-horizon),rw=W*(.07+p*.48);ctx.strokeStyle='#ffe16b';ctx.lineWidth=4+p*5;ctx.beginPath();ctx.ellipse(W/2-playerX*rw,y,rw*.18,Math.max(8,p*90),0,Math.PI,Math.PI*2);ctx.stroke();ctx.fillStyle='#ffe16b';ctx.font='bold '+Math.max(10,p*22)+'px Arial';ctx.textAlign='center';ctx.fillText('CHECKPOINT',W/2,y-15*p)}
- // cockpit / dashboard
- let g=ctx.createLinearGradient(0,H*.83,0,H);g.addColorStop(0,'#202b32');g.addColorStop(1,'#080d11');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(W*.28,H);ctx.lineTo(W*.36,H*.88);ctx.quadraticCurveTo(W*.5,H*.82,W*.64,H*.88);ctx.lineTo(W*.72,H);ctx.fill();
- ctx.fillStyle='#10191f';ctx.fillRect(W*.43,H*.94,W*.14,H*.06);ctx.strokeStyle='#9baeb7';ctx.lineWidth=3;ctx.beginPath();ctx.arc(W*.5,H*.98,W*.09,Math.PI,Math.PI*2);ctx.stroke();
+(()=> {
+const canvas=document.getElementById('game'),c=canvas.getContext('2d');let W=0,H=0,D=1;
+function resize(){D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*D;canvas.height=H*D;c.setTransform(D,0,0,D,0,0)}addEventListener('resize',resize);resize();
+const keys={};let speed=0,steer=0,roadPos=0,distance=0,cash=0,passed=0,gateAt=700,last=0,shake=0;
+const rand=(a,b)=>a+Math.random()*(b-a);
+const buildings=Array.from({length:70},(_,i)=>({side:i%2?1:-1,z:rand(0,2400),w:rand(.035,.09),h:rand(.09,.34),tone:Math.floor(rand(0,5)),windows:Math.floor(rand(3,8))}));
+const trees=Array.from({length:42},(_,i)=>({side:i%2?1:-1,z:rand(0,2200),size:rand(.7,1.4)}));
+const lamps=Array.from({length:24},(_,i)=>({side:i%2?1:-1,z:i*100+rand(0,80)}));
+const traffic=Array.from({length:13},(_,i)=>({lane:rand(-.72,.72),z:rand(150,2200),color:['#b94338','#d8d4c8','#315f79','#c39a42','#42664d','#34383d'][i%6],type:i%4===0?'van':'car',speed:rand(.45,1.05)}));
+function poly(p,col){c.fillStyle=col;c.beginPath();c.moveTo(p[0][0],p[0][1]);for(let i=1;i<p.length;i++)c.lineTo(p[i][0],p[i][1]);c.closePath();c.fill()}
+function project(z,side=0){let p=1-z/2200;p=Math.max(0,p);let y=H*.39+p*p*(H*.69),road=W*(.055+p*.47);return{x:W/2+side*road,y,p,road}}
+function drawBuilding(b){let z=(b.z-distance%2400+2400)%2400;if(z>2100)return;let q=project(z,b.side*1.5),s=.18+q.p*1.35,w=W*b.w*s,h=H*b.h*s,x=q.x-w/2,y=q.y-h;const tones=['#69777a','#8b8880','#596c78','#a49c8b','#53616a'];c.fillStyle=tones[b.tone];c.fillRect(x,y,w,h);c.fillStyle='#343f45';c.fillRect(x+w*.08,y-5*s,w*.84,6*s);for(let r=0;r<b.windows;r++)for(let col=0;col<3;col++){c.fillStyle=(r+col)%4===0?'#e6c98a':'#a9c4c9';c.globalAlpha=.75;c.fillRect(x+w*(.13+col*.29),y+h*(.12+r*.105),Math.max(1,w*.12),Math.max(1,h*.035))}c.globalAlpha=1}
+function drawTree(t){let z=(t.z-distance%2200+2200)%2200;if(z>2050)return;let q=project(z,t.side*1.15),s=(.2+q.p*1.8)*t.size,x=q.x,y=q.y;c.fillStyle='#4d4033';c.fillRect(x-3*s,y-31*s,6*s,31*s);c.fillStyle='#244d37';c.beginPath();c.arc(x,y-40*s,17*s,0,Math.PI*2);c.fill();c.fillStyle='#356b43';c.beginPath();c.arc(x-8*s,y-47*s,11*s,0,Math.PI*2);c.fill();c.fillStyle='#477b4b';c.beginPath();c.arc(x+8*s,y-43*s,10*s,0,Math.PI*2);c.fill()}
+function drawLamp(l){let z=(l.z-distance%2400+2400)%2400;if(z>2100)return;let q=project(z,l.side*1.12),s=.2+q.p*1.5,x=q.x,y=q.y;c.strokeStyle='#414b4e';c.lineWidth=2*s;c.beginPath();c.moveTo(x,y);c.lineTo(x,y-78*s);c.lineTo(x+l.side*19*s,y-85*s);c.stroke();c.fillStyle='#ffe6a5';c.shadowColor='#ffe6a5';c.shadowBlur=10*s;c.fillRect(x+l.side*14*s,y-88*s,8*s,4*s);c.shadowBlur=0}
+function drawCar(v){let z=(v.z-distance%2600+2600)%2600;if(z>2300)return;let q=project(z,v.lane+steer*.7),s=.12+q.p*1.12,x=q.x,y=q.y,w=(v.type==='van'?48:39)*s,h=(v.type==='van'?31:25)*s;c.fillStyle='#171b1e';c.beginPath();c.ellipse(x,y-2*s,w*.65,5*s,0,0,Math.PI*2);c.fill();c.fillStyle=v.color;c.beginPath();c.moveTo(x-w/2,y-h*.3);c.lineTo(x-w*.38,y-h*.9);c.lineTo(x+w*.34,y-h*.9);c.lineTo(x+w/2,y-h*.3);c.lineTo(x+w/2,y);c.lineTo(x-w/2,y);c.fill();c.fillStyle='#b7d2d7';poly([[x-w*.31,y-h*.78],[x+w*.26,y-h*.78],[x+w*.34,y-h*.38],[x-w*.37,y-h*.38]],'#9bbbc2');c.fillStyle='#f5e7c2';c.fillRect(x-w*.42,y-h*.22,w*.14,h*.12);c.fillRect(x+w*.28,y-h*.22,w*.14,h*.12);c.fillStyle='#d44b3e';c.fillRect(x-w*.43,y-h*.08,w*.13,h*.09);c.fillRect(x+w*.3,y-h*.08,w*.13,h*.09)}
+function draw(){let hz=H*.39;
+let sky=c.createLinearGradient(0,0,0,hz);sky.addColorStop(0,'#4d7896');sky.addColorStop(.65,'#a9c3c6');sky.addColorStop(1,'#e0d2b5');c.fillStyle=sky;c.fillRect(0,0,W,hz);
+let sun=c.createRadialGradient(W*.76,H*.14,2,W*.76,H*.14,75);sun.addColorStop(0,'#fff4d2aa');sun.addColorStop(1,'#fff4d200');c.fillStyle=sun;c.fillRect(W*.76-75,H*.14-75,150,150);c.fillStyle='#f6dfad';c.beginPath();c.arc(W*.76,H*.14,22,0,7);c.fill();
+poly([[0,hz],[W*.22,H*.31],[W*.4,hz],[W*.65,H*.29],[W*.82,hz],[W,hz]],'#71877d');
+c.fillStyle='#526c53';c.fillRect(0,hz,W,H-hz);
+buildings.sort((a,b)=>b.z-a.z).forEach(drawBuilding);
+poly([[W*.435,hz],[W*.565,hz],[W*1.18,H],[W*-.18,H]],'#292f33');
+poly([[W*.431,hz],[W*.435,hz],[W*.04,H],[0,H]],'#c0b38c');poly([[W*.565,hz],[W*.569,hz],[W,H],[W*.96,H]],'#c0b38c');
+for(let i=0;i<22;i++){let z=(i*105-roadPos%2310+2310)%2310,q=project(z);let y=q.y,ww=1+q.p*3;c.fillStyle='#e7dfbd';c.fillRect(W/2-ww/2,y,ww,Math.max(2,q.p*45))}
+for(let i=0;i<28;i++){let z=(i*85-roadPos%2380+2380)%2380,q=project(z);let x=W/2+steer*q.road*.16;c.fillStyle='#d0c6a1';c.fillRect(x-q.road*.72,q.y,Math.max(1,q.p*3),Math.max(2,q.p*25))}
+lamps.forEach(drawLamp);trees.forEach(drawTree);traffic.sort((a,b)=>b.z-a.z).forEach(drawCar);
+let remain=gateAt-distance;if(remain<0){gateAt+=850;remain=gateAt-distance}let gp=1-remain/1050;if(gp>.04&&gp<1){let q=project(remain);c.strokeStyle='#f5d57b';c.lineWidth=2+gp*5;c.shadowColor='#ffda77';c.shadowBlur=12;c.beginPath();c.moveTo(W/2-q.road*.25,q.y);c.lineTo(W/2-q.road*.25,q.y-q.p*115);c.lineTo(W/2+q.road*.25,q.y-q.p*115);c.lineTo(W/2+q.road*.25,q.y);c.stroke();c.shadowBlur=0}
+drawCockpit();
 }
-function update(){
- frame++;let up=keys.ArrowUp||keys.w,down=keys.ArrowDown||keys.s,left=keys.ArrowLeft||keys.a,right=keys.ArrowRight||keys.d,boost=keys.Shift;
- if(up)speed+=.16;if(down)speed-=.24;speed*=.992;speed=Math.max(0,Math.min(boost?13:9,speed));
- if(left)playerX-=.018*(.5+speed/8);if(right)playerX+=.018*(.5+speed/8);playerX*=.994;playerX=Math.max(-.9,Math.min(.9,playerX));
- worldZ+=speed;
- if(worldZ>=checkpoint){done++;cash+=250;document.getElementById('cash').textContent=cash;document.getElementById('done').textContent=done;checkpoint+=850;let t=document.getElementById('toast');t.style.opacity=1;setTimeout(()=>t.style.opacity=0,1000);document.getElementById('task').textContent=done>=5?'All deliveries complete! Keep exploring the highway.':'Checkpoint reached! Find the next glowing gate.'}
- document.getElementById('speed').textContent=Math.round(speed*18);draw();requestAnimationFrame(update)
+function drawCockpit(){// dashboard and steering wheel
+let y=H*.88;c.fillStyle='#11191e';c.beginPath();c.moveTo(0,H);c.lineTo(W*.18,y);c.quadraticCurveTo(W*.5,H*.79,W*.82,y);c.lineTo(W,H);c.fill();let dash=c.createLinearGradient(0,y,0,H);dash.addColorStop(0,'#39454a');dash.addColorStop(.35,'#202a30');dash.addColorStop(1,'#090e12');c.fillStyle=dash;c.fillRect(W*.2,y,W*.6,H-y);
+c.fillStyle='#101719';c.beginPath();c.arc(W*.5,H*1.015,Math.min(W,H)*.16,Math.PI,Math.PI*2);c.fill();c.strokeStyle='#69777b';c.lineWidth=9;c.beginPath();c.arc(W*.5,H*1.015,Math.min(W,H)*.135,Math.PI,Math.PI*2);c.stroke();c.strokeStyle='#a8b5b8';c.lineWidth=3;c.beginPath();c.moveTo(W*.5,H*.91);c.lineTo(W*.5,H*.99);c.stroke();c.fillStyle='#d8e1df';c.font='bold 11px Arial';c.textAlign='center';c.fillText('METRO',W*.5,H*.965);
+c.fillStyle='#0a1115';c.fillRect(W*.39,H*.89,W*.22,H*.075);c.strokeStyle='#6f8a8d';c.lineWidth=2;c.strokeRect(W*.39,H*.89,W*.22,H*.075);c.fillStyle='#a8e0c0';c.font='bold 12px Arial';c.fillText(Math.round(speed*18)+' KM/H',W*.5,H*.925);
 }
-addEventListener('keydown',e=>{keys[e.key]=true;if(e.key.startsWith('Arrow')||e.key===' ')e.preventDefault()});addEventListener('keyup',e=>keys[e.key]=false);
-document.querySelectorAll('button[data-k]').forEach(b=>{let k=b.dataset.k;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
-update();
+function update(t){let dt=Math.min((t-last)/16.67||1,2);last=t;let up=keys.ArrowUp||keys.w||keys.W,down=keys.ArrowDown||keys.s||keys.S,left=keys.ArrowLeft||keys.a||keys.A,right=keys.ArrowRight||keys.d||keys.D,boost=keys.Shift;
+if(up)speed+=.105*dt;else speed-=.025*dt;if(down)speed-=.22*dt;speed=Math.max(0,Math.min(boost?13:9,speed));let target=(right?1:0)-(left?1:0);steer+=(target-steer)*.09*dt;roadPos+=speed*dt;distance+=speed*dt;
+traffic.forEach(v=>{v.z-=speed*v.speed*dt;if(v.z<0)v.z+=2450;if(v.z<90&&v.z>15&&Math.abs(v.lane-steer*.7)<.22&&speed>2){speed*=.985}});
+if(distance>=gateAt){passed++;cash+=250;document.getElementById('cash').textContent=cash;document.getElementById('done').textContent=Math.min(passed,5);gateAt+=850;let toast=document.getElementById('toast');toast.style.opacity=1;setTimeout(()=>toast.style.opacity=0,1100);document.getElementById('task').textContent=passed>=5?'Five checkpoints complete! Keep cruising through Metro City.':'Checkpoint passed. Keep driving to find the next gate.'}
+document.getElementById('speed').textContent=Math.round(speed*18);draw();requestAnimationFrame(update)}
+addEventListener('keydown',e=>{keys[e.key]=true;if(e.key.startsWith('Arrow')||e.key===' ')e.preventDefault()});addEventListener('keyup',e=>keys[e.key]=false);document.querySelectorAll('button[data-k]').forEach(b=>{let k=b.dataset.k;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});requestAnimationFrame(update);
 })();
 </script></body></html>
