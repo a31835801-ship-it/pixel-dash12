@@ -39,6 +39,6 @@ for(const cl of clouds){cl.x-=speed*.18;if(cl.x<-90)cl.x=W+30}
 }
 function loop(){update();draw();requestAnimationFrame(loop)}
 function action(){if(!running){reset();return}jump()}
-startBtn.addEventListener('click',()=>{reset()});c.addEventListener('pointerdown',()=>{if(running)jump()});document.addEventListener('keydown',e=>{if(['Space','ArrowUp','KeyW'].includes(e.code)){e.preventDefault();if(!e.repeat)action()}if(e.code==='KeyR')reset()});loop();
+startBtn.addEventListener('click',()=>{reset()});c.addEventListener('pointerdown',()=>{if(running)jump()});document.addEventListener('keydown',e=>{if(['Space','ArrowUp','KeyW'].includes(e.code)){e.preventDefault();if(!e.repeat)action()}if(e.code==='KeyR')reset()});reset();loop();
 })();
 </script></body></html>
