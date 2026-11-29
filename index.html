@@ -1,55 +1,48 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Metro City Drive</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Metro City — First Person Drive</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#101820;color:#fff;font-family:Arial,sans-serif;overflow:hidden}canvas{display:block;width:100vw;height:100vh}#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 5px #000}#brand{position:absolute;top:18px;left:20px;font-weight:900;font-size:20px;letter-spacing:2px}#brand small{display:block;font-size:10px;color:#a8d8ff;letter-spacing:3px;margin-top:4px}#stats{position:absolute;top:18px;right:20px;text-align:right;font-weight:bold;font-size:14px;line-height:1.8}#mission{position:absolute;left:20px;bottom:22px;background:#111c;padding:12px 16px;border-left:4px solid #ffd34e;border-radius:5px;max-width:270px}#mission b{color:#ffd34e;display:block;margin-bottom:5px}#map{position:absolute;right:20px;bottom:20px;width:150px;height:150px;border:2px solid #ffffff88;border-radius:8px;background:#101820bb}#help{position:absolute;left:50%;top:18px;transform:translateX(-50%);font-size:12px;color:#e8f3ff;background:#07111aaa;padding:8px 12px;border-radius:20px}#toast{position:absolute;top:25%;left:50%;transform:translate(-50%,-50%);font-weight:900;font-size:22px;color:#ffe36b;opacity:0;transition:opacity .3s;text-align:center}#mobile{position:absolute;bottom:25px;left:50%;transform:translateX(-50%);display:none;gap:10px;pointer-events:auto}button{background:#152b3ddd;color:white;border:1px solid #8ccfff;border-radius:12px;padding:15px 18px;font-weight:bold}@media(max-width:700px){#mobile{display:flex}#help{top:75px}#map{width:110px;height:110px}#stats{font-size:11px}#mission{bottom:95px;max-width:210px;font-size:12px}}
-</style></head><body><canvas id="game"></canvas><div id="hud"><div id="brand">METRO CITY <small>OPEN CITY • DRIVE DEMO</small></div><div id="help">WASD / ARROWS: DRIVE · SHIFT: BOOST · SPACE: BRAKE</div><div id="stats">CASH: $<span id="cash">0</span><br>SPEED: <span id="speed">0</span> km/h<br>DELIVERIES: <span id="done">0</span>/5</div><div id="mission"><b>★ CITY DELIVERY</b><span id="task">Drive to the glowing marker and collect the parcel.</span></div><canvas id="map" width="150" height="150"></canvas><div id="toast">DELIVERY COMPLETE!</div><div id="mobile"><button data-k="ArrowLeft">◀</button><button data-k="ArrowUp">▲</button><button data-k="ArrowDown">▼</button><button data-k="ArrowRight">▶</button></div></div>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#8fc5e8;color:white;font-family:Arial,sans-serif}canvas{display:block;width:100vw;height:100vh}#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 5px #000}#brand{position:absolute;top:18px;left:20px;font-weight:900;letter-spacing:2px;font-size:20px}#brand small{display:block;font-size:10px;color:#c8edff;letter-spacing:3px;margin-top:4px}#stats{position:absolute;right:20px;top:18px;text-align:right;font-weight:bold;line-height:1.8}#mission{position:absolute;bottom:20px;left:20px;background:#071522bb;padding:12px 15px;border-left:4px solid #ffd34e;border-radius:5px;font-size:13px}#mission b{color:#ffd34e}#help{position:absolute;top:20px;left:50%;transform:translateX(-50%);background:#071522aa;padding:8px 12px;border-radius:20px;font-size:12px;white-space:nowrap}#toast{position:absolute;top:30%;left:50%;transform:translate(-50%,-50%);font-size:23px;font-weight:900;color:#ffe36b;opacity:0}#mobile{position:absolute;bottom:20px;right:20px;display:none;gap:8px;pointer-events:auto}button{background:#102d42dd;color:white;border:1px solid #a6dcff;border-radius:12px;padding:16px;font-weight:bold;font-size:17px}@media(max-width:700px){#mobile{display:flex}#help{top:75px;font-size:10px}#mission{bottom:95px;font-size:11px}#stats{font-size:12px}}
+</style></head><body><canvas id="game"></canvas><div id="hud"><div id="brand">METRO CITY <small>FIRST-PERSON DRIVE</small></div><div id="help">W / ↑ ACCELERATE · S / ↓ BRAKE · A D / ← → STEER · SHIFT BOOST</div><div id="stats">CASH: $<span id="cash">0</span><br>SPEED: <span id="speed">0</span> km/h<br>DELIVERIES: <span id="done">0</span>/5</div><div id="mission"><b>★ CITY DELIVERY</b><br><span id="task">Follow the road and pass through the glowing checkpoint.</span></div><div id="toast">DELIVERY COMPLETE!</div><div id="mobile"><button data-k="ArrowLeft">◀</button><button data-k="ArrowUp">▲</button><button data-k="ArrowRight">▶</button><button data-k="ArrowDown">▼</button></div></div>
 <script>
 (()=>{
-const c=document.getElementById('game'),ctx=c.getContext('2d'),map=document.getElementById('map').getContext('2d');let W,H,dpr=1;
-function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;c.width=W*dpr;c.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
-const world={w:2400,h:1800},road=150,spacing=400;
-let player={x:1200,y:900,a:-Math.PI/2,v:0},keys={},cash=0,done=0,frame=0;
-const buildings=[],cars=[],parks=[];
-for(let x=0;x<world.w;x+=spacing)for(let y=0;y<world.h;y+=spacing){
- const bx=x+road/2+22,by=y+road/2+22,bw=spacing-road-44,bh=spacing-road-44;
- if(Math.random()<.22)parks.push({x:bx,y:by,w:bw,h:bh});
- else buildings.push({x:bx,y:by,w:bw*(.65+Math.random()*.35),h:bh*(.65+Math.random()*.35),color:['#697987','#8b8174','#687b70','#7b7188','#9a8d78'][Math.floor(Math.random()*5)]});
-}
-for(let i=0;i<28;i++){let vertical=Math.random()<.5;cars.push({x:Math.random()*world.w,y:Math.random()*world.h,a:vertical?Math.PI/2:0,v:1+Math.random()*1.2,color:['#e65c4f','#e5bd54','#54a7c8','#dedede','#4caa76'][i%5],vertical})}
-let target={x:350,y:350};function newTarget(){target={x:Math.floor(Math.random()*6)*400+225,y:Math.floor(Math.random()*5)*400+225}}
-function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
-function roundRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
-function drawCar(x,y,a,color,scale=1){ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.scale(scale,scale);ctx.fillStyle='#111';roundRect(-18,-11,38,24,6);ctx.fillStyle=color;roundRect(-20,-9,40,18,5);ctx.fillStyle='#b9e4ef';roundRect(-7,-7,16,14,3);ctx.fillStyle='#fff3b0';ctx.fillRect(16,-7,3,4);ctx.fillRect(16,3,3,4);ctx.restore()}
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');let W,H,dpr;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}addEventListener('resize',resize);resize();
+let keys={},speed=0,playerX=0,worldZ=0,cash=0,done=0,frame=0,checkpoint=850;
+const skyline=Array.from({length:55},()=>({x:Math.random(),w:.02+Math.random()*.045,h:.06+Math.random()*.22,color:['#657985','#7b858a','#a0a5a2','#586c78'][Math.floor(Math.random()*4)]}));
+const trees=Array.from({length:45},(_,i)=>({side:i%2?1:-1,z:Math.random()*1800,size:.7+Math.random()*.8}));
+const cars=Array.from({length:12},(_,i)=>({x:(Math.random()-.5)*1.4,z:250+Math.random()*1500,color:['#db594b','#e8c35a','#4a9cc5','#ddd','#4a9a6a'][i%5]}));
+function polygon(points,color){ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)ctx.lineTo(points[i][0],points[i][1]);ctx.closePath();ctx.fill()}
 function draw(){
- ctx.clearRect(0,0,W,H);let camX=clamp(player.x-W/2,0,world.w-W),camY=clamp(player.y-H/2,0,world.h-H);
- ctx.save();ctx.translate(-camX,-camY);
- ctx.fillStyle='#66845d';ctx.fillRect(0,0,world.w,world.h);
- // road grid
- ctx.fillStyle='#343b42';for(let x=0;x<world.w;x+=spacing)ctx.fillRect(x,0,road,world.h);for(let y=0;y<world.h;y+=spacing)ctx.fillRect(0,y,world.w,road);
- ctx.strokeStyle='#d7c77a';ctx.lineWidth=3;ctx.setLineDash([24,22]);for(let x=road/2;x<world.w;x+=spacing){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,world.h);ctx.stroke()}for(let y=road/2;y<world.h;y+=spacing){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(world.w,y);ctx.stroke()}ctx.setLineDash([]);
- parks.forEach(p=>{ctx.fillStyle='#39734b';roundRect(p.x,p.y,p.w,p.h,14);for(let i=0;i<10;i++){let tx=p.x+25+(i*67)%(p.w-35),ty=p.y+25+(i*43)%(p.h-35);ctx.fillStyle='#255a3b';ctx.beginPath();ctx.arc(tx,ty,13,0,7);ctx.fill();ctx.fillStyle='#6b5037';ctx.fillRect(tx-3,ty,6,15)}});
- buildings.forEach(b=>{ctx.fillStyle='#26312d';ctx.fillRect(b.x+8,b.y+10,b.w,b.h);ctx.fillStyle=b.color;roundRect(b.x,b.y,b.w,b.h,7);ctx.fillStyle='#b9c6c0';for(let xx=b.x+15;xx<b.x+b.w-10;xx+=28)for(let yy=b.y+15;yy<b.y+b.h-10;yy+=30)ctx.fillRect(xx,yy,11,10);ctx.fillStyle='#ddd0a0';ctx.fillRect(b.x+b.w*.42,b.y+b.h-10,24,10)});
- // destination glow
- ctx.fillStyle='#ffd34e33';ctx.beginPath();ctx.arc(target.x,target.y,42+Math.sin(frame*.08)*6,0,7);ctx.fill();ctx.strokeStyle='#ffe16b';ctx.lineWidth=4;ctx.beginPath();ctx.arc(target.x,target.y,24,0,7);ctx.stroke();ctx.fillStyle='#ffe16b';ctx.font='bold 16px Arial';ctx.fillText('★',target.x-7,target.y+6);
- cars.forEach(o=>drawCar(o.x,o.y,o.a,o.color,.85));drawCar(player.x,player.y,player.a,'#35b9ff',1.12);
- ctx.restore();
- // minimap
- map.clearRect(0,0,150,150);map.fillStyle='#53724e';map.fillRect(0,0,150,150);map.fillStyle='#42494f';for(let x=0;x<150;x+=25)map.fillRect(x,0,7,150);for(let y=0;y<150;y+=25)map.fillRect(0,y,150,7);
- map.fillStyle='#ffe16b';map.beginPath();map.arc(target.x/world.w*150,target.y/world.h*150,4,0,7);map.fill();map.fillStyle='#35b9ff';map.beginPath();map.arc(player.x/world.w*150,player.y/world.h*150,4,0,7);map.fill();
+ let horizon=H*.42;let sky=ctx.createLinearGradient(0,0,0,horizon);sky.addColorStop(0,'#62a8d5');sky.addColorStop(1,'#d4e8e8');ctx.fillStyle=sky;ctx.fillRect(0,0,W,horizon);
+ ctx.fillStyle='#e6d18a';ctx.beginPath();ctx.arc(W*.78,H*.15,35,0,7);ctx.fill();
+ skyline.forEach(b=>{let x=b.x*W;let h=b.h*H;ctx.fillStyle=b.color;ctx.fillRect(x,horizon-h,b.w*W,h);ctx.fillStyle='#d9d2a7';for(let yy=horizon-h+10;yy<horizon-8;yy+=17)for(let xx=x+5;xx<x+b.w*W-5;xx+=12)ctx.fillRect(xx,yy,5,7)});
+ ctx.fillStyle='#567c50';ctx.fillRect(0,horizon,W,H-horizon);
+ // road perspective
+ polygon([[W*.43,horizon],[W*.57,horizon],[W*1.1,H],[W*-.1,H]],'#343a3f');
+ polygon([[W*.43,horizon],[W*.435,horizon],[W*.08,H],[W*.02,H]],'#d4c58b');polygon([[W*.565,horizon],[W*.57,horizon],[W*.98,H],[W*.92,H]],'#d4c58b');
+ // moving dashed center lines
+ for(let i=0;i<14;i++){let z=(i*90-(worldZ%1260)+1260)%1260;let p=z/1260;let y=horizon+p*p*(H-horizon);let half=(W*.005+p*W*.012);let x=W/2;ctx.fillStyle='#f4e8b4';ctx.fillRect(x-half,y,half*2,Math.max(2,p*42))}
+ // roadside trees and lamp-like objects
+ trees.forEach(t=>{let z=(t.z-worldZ%1800+1800)%1800;let p=1-z/1800;if(p<.02)return;let y=horizon+(p*p)*(H-horizon),roadHalf=W*(.07+p*.48),x=W/2+t.side*(roadHalf+W*(.04+p*.1));let s=(.2+p*1.6)*t.size;ctx.fillStyle='#5b4635';ctx.fillRect(x-4*s,y-35*s,8*s,35*s);ctx.fillStyle='#245c37';ctx.beginPath();ctx.arc(x,y-43*s,20*s,0,7);ctx.fill();ctx.fillStyle='#347548';ctx.beginPath();ctx.arc(x-8*s,y-51*s,13*s,0,7);ctx.fill()});
+ // distant traffic
+ cars.forEach(car=>{let z=(car.z-worldZ%1800+1800)%1800,p=1-z/1800;if(p<.03)return;let y=horizon+p*p*(H-horizon),rw=W*(.07+p*.48),x=W/2+car.x*rw*.7,s=.15+p*1.15;ctx.fillStyle='#161a1e';ctx.fillRect(x-20*s,y-17*s,40*s,19*s);ctx.fillStyle=car.color;ctx.fillRect(x-18*s,y-20*s,36*s,14*s);ctx.fillStyle='#b9e4ee';ctx.fillRect(x-8*s,y-18*s,16*s,8*s)});
+ // checkpoint gate ahead
+ let remain=checkpoint-worldZ;if(remain<0){checkpoint+=1800;remain=checkpoint-worldZ}
+ let p=1-remain/1000;if(p>.04&&p<1){let y=horizon+p*p*(H-horizon),rw=W*(.07+p*.48);ctx.strokeStyle='#ffe16b';ctx.lineWidth=4+p*5;ctx.beginPath();ctx.ellipse(W/2-playerX*rw,y,rw*.18,Math.max(8,p*90),0,Math.PI,Math.PI*2);ctx.stroke();ctx.fillStyle='#ffe16b';ctx.font='bold '+Math.max(10,p*22)+'px Arial';ctx.textAlign='center';ctx.fillText('CHECKPOINT',W/2,y-15*p)}
+ // cockpit / dashboard
+ let g=ctx.createLinearGradient(0,H*.83,0,H);g.addColorStop(0,'#202b32');g.addColorStop(1,'#080d11');ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(W*.28,H);ctx.lineTo(W*.36,H*.88);ctx.quadraticCurveTo(W*.5,H*.82,W*.64,H*.88);ctx.lineTo(W*.72,H);ctx.fill();
+ ctx.fillStyle='#10191f';ctx.fillRect(W*.43,H*.94,W*.14,H*.06);ctx.strokeStyle='#9baeb7';ctx.lineWidth=3;ctx.beginPath();ctx.arc(W*.5,H*.98,W*.09,Math.PI,Math.PI*2);ctx.stroke();
 }
 function update(){
- frame++;let accel=keys.ArrowUp||keys.w,reverse=keys.ArrowDown||keys.s,left=keys.ArrowLeft||keys.a,right=keys.ArrowRight||keys.d,boost=keys.Shift;
- if(accel)player.v+=.13;if(reverse)player.v-=.11;if(keys[' '])player.v*=.92;player.v*=.985;player.v=clamp(player.v,-2.5,boost?7:4.8);
- if(Math.abs(player.v)>.15){player.a+=(right?1:0)*.045*(player.v>0?1:-1);player.a-=(left?1:0)*.045*(player.v>0?1:-1)}
- let nx=player.x+Math.cos(player.a)*player.v,ny=player.y+Math.sin(player.a)*player.v;
- let hit=buildings.some(b=>nx>b.x-20&&nx<b.x+b.w+20&&ny>b.y-20&&ny<b.y+b.h+20);
- if(!hit){player.x=clamp(nx,15,world.w-15);player.y=clamp(ny,15,world.h-15)}else player.v*=-.25;
- cars.forEach(o=>{if(o.vertical){o.y+=o.v;if(o.y>world.h)o.y=0}else{o.x+=o.v;if(o.x>world.w)o.x=0}});
- if(Math.hypot(player.x-target.x,player.y-target.y)<38){done++;cash+=250;document.getElementById('cash').textContent=cash;document.getElementById('done').textContent=done;let t=document.getElementById('toast');t.style.opacity=1;setTimeout(()=>t.style.opacity=0,1100);if(done>=5){document.getElementById('task').textContent='All deliveries complete! Explore the city.';target={x:1200,y:900}}else{document.getElementById('task').textContent='Great job! Find the next glowing marker.';newTarget()}}
- document.getElementById('speed').textContent=Math.round(Math.abs(player.v)*24);draw();requestAnimationFrame(update)
+ frame++;let up=keys.ArrowUp||keys.w,down=keys.ArrowDown||keys.s,left=keys.ArrowLeft||keys.a,right=keys.ArrowRight||keys.d,boost=keys.Shift;
+ if(up)speed+=.16;if(down)speed-=.24;speed*=.992;speed=Math.max(0,Math.min(boost?13:9,speed));
+ if(left)playerX-=.018*(.5+speed/8);if(right)playerX+=.018*(.5+speed/8);playerX*=.994;playerX=Math.max(-.9,Math.min(.9,playerX));
+ worldZ+=speed;
+ if(worldZ>=checkpoint){done++;cash+=250;document.getElementById('cash').textContent=cash;document.getElementById('done').textContent=done;checkpoint+=850;let t=document.getElementById('toast');t.style.opacity=1;setTimeout(()=>t.style.opacity=0,1000);document.getElementById('task').textContent=done>=5?'All deliveries complete! Keep exploring the highway.':'Checkpoint reached! Find the next glowing gate.'}
+ document.getElementById('speed').textContent=Math.round(speed*18);draw();requestAnimationFrame(update)
 }
-addEventListener('keydown',e=>{keys[e.key]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault()});addEventListener('keyup',e=>keys[e.key]=false);
+addEventListener('keydown',e=>{keys[e.key]=true;if(e.key.startsWith('Arrow')||e.key===' ')e.preventDefault()});addEventListener('keyup',e=>keys[e.key]=false);
 document.querySelectorAll('button[data-k]').forEach(b=>{let k=b.dataset.k;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
-newTarget();update();
+update();
 })();
 </script></body></html>
