@@ -1,74 +1,86 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Highway Rider — Motorcycle Game</title>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BlockCraft — Mini Voxel Sandbox</title>
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(145deg,#101827,#202b43);color:#fff;font-family:system-ui,Arial,sans-serif;display:grid;place-items:center;padding:16px}.game{width:min(520px,100%);text-align:center}h1{margin:4px 0;color:#ffd166;letter-spacing:2px}p{margin:6px 0 12px;color:#cbd5e1}.hud{display:flex;justify-content:space-between;background:#0b1220;padding:10px 16px;border-radius:12px 12px 0 0;font-weight:700}canvas{display:block;width:100%;height:auto;background:#253b32;border:3px solid #52647d;border-radius:0 0 12px 12px;touch-action:none}.controls{display:flex;justify-content:center;gap:16px;margin:14px 0}.controls button,#start{border:0;border-radius:12px;padding:13px 24px;background:#ffd166;color:#172033;font-size:18px;font-weight:800;cursor:pointer;touch-action:manipulation}.controls button{min-width:100px;background:#263852;color:white;border:1px solid #64748b}.help{font-size:13px;color:#aebbd0}#overlay{position:relative;margin-top:-230px;height:0;pointer-events:none}#message{display:inline-block;background:#111c2ddd;padding:14px 20px;border-radius:14px;pointer-events:auto}#start{font-size:15px;padding:10px 18px;margin-top:8px}@media(max-height:700px){body{padding:8px}.game{width:min(440px,100%) }#overlay{margin-top:-195px}}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8bd4ff;font-family:system-ui,Arial;color:white}
+#game{position:fixed;inset:0}canvas{display:block}
+#top{position:fixed;top:12px;left:0;right:0;text-align:center;pointer-events:none;text-shadow:0 2px 4px #183047}
+h1{font-size:clamp(20px,4vw,30px);margin:0;color:#fff;letter-spacing:2px}#help{font-size:12px;margin-top:3px}
+#cross{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font-size:25px;text-shadow:0 1px 3px #000;pointer-events:none}
+#panel{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:7px;padding:8px;background:#182333bb;border:2px solid #ffffff77;border-radius:12px}
+.slot{width:48px;height:48px;border:2px solid #aab6c4;border-radius:7px;background:#26394c;display:grid;place-items:center;font-size:25px;position:relative;cursor:pointer}
+.slot small{position:absolute;left:4px;top:1px;font-size:10px;color:#fff}.slot.active{border:3px solid #ffe16b;background:#526273}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:#14223599;text-align:center}
+#card{max-width:440px;margin:18px;padding:24px;background:#17283bea;border:1px solid #ffffff55;border-radius:18px;box-shadow:0 12px 40px #0005}
+button{border:0;border-radius:10px;padding:12px 20px;background:#ffd45c;color:#243044;font-weight:800;font-size:16px;cursor:pointer}
+#stats{position:fixed;top:12px;right:12px;background:#17283baa;padding:7px 10px;border-radius:8px;font-size:12px}
+#mobile{position:fixed;bottom:90px;left:12px;display:none;gap:6px}
+#mobile button{padding:12px;background:#17283bbb;color:white}
+@media(max-width:700px){#mobile{display:flex;flex-wrap:wrap;width:145px}#help{max-width:85%;margin:4px auto}}
 </style>
 </head>
 <body>
-<main class="game">
-<h1>🏍️ HIGHWAY RIDER</h1>
-<p>Dodge traffic. Ride as far as you can!</p>
-<div class="hud"><span>🏁 DISTANCE: <b id="score">0</b> m</span><span>⭐ BEST: <b id="best">0</b> m</span></div>
-<canvas id="game" width="480" height="640" aria-label="Motorcycle racing game"></canvas>
-<div id="overlay"><div id="message"><div id="status">Ready to ride?</div><button id="start">START ENGINE</button></div></div>
-<div class="controls"><button id="left">⬅ LEFT</button><button id="right">RIGHT ➡</button></div>
-<div class="help">Keyboard: ← → or A / D · Mobile: tap the buttons · Avoid the cars!</div>
-</main>
+<div id="game"></div>
+<div id="top"><h1>BLOCKCRAFT</h1><div id="help">WASD move · Mouse look · Space jump · Left click mine · Right click place · 1–5 select</div></div>
+<div id="stats">Block: Grass</div><div id="cross">+</div>
+<div id="panel"></div>
+<div id="mobile"><button data-key="w">▲</button><button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button><button data-key=" ">JUMP</button></div>
+<div id="start"><div id="card"><h2>🌳 Welcome to BlockCraft!</h2><p>A tiny Minecraft-inspired block sandbox. Explore a little island, mine blocks and build anything you like.</p><p><b>Desktop:</b> click Play, then use WASD and your mouse.<br><b>Touch:</b> use the direction buttons and tap the screen to mine.</p><button id="play">PLAY WORLD</button></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
-(() => {
-const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
-const scoreEl=document.getElementById('score'),bestEl=document.getElementById('best'),statusEl=document.getElementById('status'),startBtn=document.getElementById('start'),overlay=document.getElementById('overlay');
-const W=480,H=640,lanes=[145,240,335];
-let player={lane:1,x:240,y:520},traffic=[],score=0,best=Number(localStorage.getItem('highwayRiderBest')||0),running=false,gameOver=false,roadOffset=0,last=0,spawn=0,speed=260;
-bestEl.textContent=best;
-function rounded(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
-function bike(x,y,color='#ffca3a'){
- ctx.save();ctx.translate(x,y);
- ctx.fillStyle='#101820';ctx.beginPath();ctx.ellipse(0,-18,8,15,0,0,Math.PI*2);ctx.fill();
- ctx.beginPath();ctx.ellipse(0,18,8,15,0,0,Math.PI*2);ctx.fill();
- rounded(-12,-23,24,47,8,color);rounded(-8,-8,16,17,5,'#202b3a');
- ctx.fillStyle='#dff7ff';ctx.fillRect(-5,-20,10,5);
- ctx.strokeStyle='#d9e4ef';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-17,-25);ctx.lineTo(17,-25);ctx.stroke();
- ctx.fillStyle='#f7f7f7';ctx.beginPath();ctx.arc(0,-2,5,0,Math.PI*2);ctx.fill();
- ctx.restore();
-}
-function car(x,y,color){
- rounded(x-19,y-34,38,68,9,color);rounded(x-14,y-23,28,19,5,'#bde0fe');rounded(x-14,y+5,28,16,4,'#355070');
- ctx.fillStyle='#fff1a8';ctx.fillRect(x-16,y-32,8,5);ctx.fillRect(x+8,y-32,8,5);
- ctx.fillStyle='#ff595e';ctx.fillRect(x-16,y+27,8,5);ctx.fillRect(x+8,y+27,8,5);
-}
-function drawRoad(){
- ctx.fillStyle='#28734b';ctx.fillRect(0,0,W,H);
- ctx.fillStyle='#343b48';ctx.fillRect(75,0,330,H);
- ctx.fillStyle='#f4f1de';ctx.fillRect(70,0,5,H);ctx.fillRect(405,0,5,H);
- ctx.strokeStyle='#e9ecef';ctx.lineWidth=5;ctx.setLineDash([35,28]);ctx.lineDashOffset=-roadOffset;
- ctx.beginPath();ctx.moveTo(192,0);ctx.lineTo(192,H);ctx.moveTo(288,0);ctx.lineTo(288,H);ctx.stroke();ctx.setLineDash([]);
- for(let y=-30+(roadOffset%80);y<H;y+=80){ctx.fillStyle='#d9e2ec';ctx.fillRect(78,y,8,35);ctx.fillRect(394,y,8,35)}
-}
-function draw(){
- ctx.clearRect(0,0,W,H);drawRoad();
- traffic.forEach(t=>car(t.x,t.y,t.color));
- bike(player.x,player.y);
- const vignette=ctx.createLinearGradient(0,0,0,H);vignette.addColorStop(0,'#00000012');vignette.addColorStop(1,'#00000035');ctx.fillStyle=vignette;ctx.fillRect(0,0,W,H);
-}
-function reset(){player={lane:1,x:lanes[1],y:520};traffic=[];score=0;speed=260;spawn=0;roadOffset=0;gameOver=false;scoreEl.textContent='0';}
-function start(){reset();running=true;overlay.style.display='none';last=performance.now();requestAnimationFrame(loop)}
-function end(){running=false;gameOver=true;best=Math.max(best,Math.floor(score));localStorage.setItem('highwayRiderBest',best);bestEl.textContent=best;statusEl.textContent='CRASH! Distance: '+Math.floor(score)+' m';startBtn.textContent='RIDE AGAIN';overlay.style.display='block';draw()}
-function move(dir){if(!running)return;player.lane=Math.max(0,Math.min(2,player.lane+dir));player.x=lanes[player.lane]}
-function loop(now){if(!running)return;const dt=Math.min((now-last)/1000,.04);last=now;score+=dt*speed/12;speed=Math.min(430,260+score*.22);roadOffset=(roadOffset+speed*dt)%80;spawn-=dt;
- if(spawn<=0){const lane=Math.floor(Math.random()*3);if(!traffic.some(t=>t.lane===lane&&t.y<145))traffic.push({lane,x:lanes[lane],y:-55,color:['#ef476f','#4cc9f0','#f77f00','#9b5de5'][Math.floor(Math.random()*4)]});spawn=Math.max(.48,1.05-score/900)}
- traffic.forEach(t=>t.y+=speed*dt);traffic=traffic.filter(t=>t.y<H+60);
- for(const t of traffic){if(t.lane===player.lane&&Math.abs(t.y-player.y)<57){end();return}}
- scoreEl.textContent=Math.floor(score);draw();requestAnimationFrame(loop)}
-document.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','a','A','d','D',' '].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft'||e.key.toLowerCase()==='a')move(-1);if(e.key==='ArrowRight'||e.key.toLowerCase()==='d')move(1);if((e.key===' '||e.key==='Enter')&&!running)start()});
-document.getElementById('left').addEventListener('pointerdown',()=>move(-1));document.getElementById('right').addEventListener('pointerdown',()=>move(1));
-startBtn.addEventListener('click',start);
-draw();
+(()=>{
+const host=document.getElementById('game'),start=document.getElementById('start'),stats=document.getElementById('stats');
+if(!window.THREE){document.getElementById('card').innerHTML='<h2>Could not load 3D engine</h2><p>Please check your internet connection and refresh.</p>';return}
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x8bd4ff);scene.fog=new THREE.Fog(0x8bd4ff,18,48);
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,100);camera.position.set(0,2.4,7);
+const renderer=new THREE.WebGLRenderer({antialias:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;host.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x71865c,2));const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.position.set(12,22,8);scene.add(sun);
+const materials={
+grass:new THREE.MeshLambertMaterial({color:0x58a83d}),dirt:new THREE.MeshLambertMaterial({color:0x80502f}),
+stone:new THREE.MeshLambertMaterial({color:0x858b91}),wood:new THREE.MeshLambertMaterial({color:0x8c5a2c}),
+leaves:new THREE.MeshLambertMaterial({color:0x318b39}),sand:new THREE.MeshLambertMaterial({color:0xd9c27b})
+};
+const names=['grass','dirt','stone','wood','leaves'];const icons=['🟩','🟫','🪨','🪵','🌿'];let selected=0;
+const geo=new THREE.BoxGeometry(1,1,1),blocks=new Map(),meshes=[];const key=(x,y,z)=>x+','+y+','+z;
+function addBlock(x,y,z,type){const k=key(x,y,z);if(blocks.has(k))return;const m=new THREE.Mesh(geo,materials[type]||materials.grass);m.position.set(x,y,z);m.userData={x,y,z,type};scene.add(m);blocks.set(k,m);meshes.push(m)}
+function removeBlock(m){scene.remove(m);blocks.delete(key(m.userData.x,m.userData.y,m.userData.z));const i=meshes.indexOf(m);if(i>=0)meshes.splice(i,1)}
+// A compact flat island with a few hills and trees.
+for(let x=-12;x<=12;x++)for(let z=-12;z<=12;z++){const edge=Math.max(Math.abs(x),Math.abs(z));if(edge>10&&Math.random()>.35)continue;const h=(Math.sin(x*.55)*Math.cos(z*.48)>.78)?1:0;for(let y=-2;y<=h;y++)addBlock(x,y,z,y===h?'grass':y===-2?'stone':'dirt')}
+function tree(x,z){for(let y=1;y<=3;y++)addBlock(x,y,z,'wood');for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let dy=2;dy<=4;dy++){if(Math.abs(dx)+Math.abs(dz)+(dy===4?1:0)<5&&!(dx===0&&dz===0&&dy<4))addBlock(x+dx,dy,z+dz,'leaves')}addBlock(x,4,z,'leaves')}
+tree(-5,-4);tree(5,-6);tree(7,4);tree(-7,5);
+for(let i=0;i<16;i++){const x=Math.floor(Math.random()*17)-8,z=Math.floor(Math.random()*17)-8;if(Math.abs(x)>2||Math.abs(z)>2)addBlock(x,1,z,'stone')}
+const panel=document.getElementById('panel');
+names.forEach((n,i)=>{const b=document.createElement('div');b.className='slot'+(i===0?' active':'');b.innerHTML='<small>'+(i+1)+'</small>'+icons[i];b.onclick=()=>select(i);panel.appendChild(b)});
+function select(i){selected=(i+5)%5;[...panel.children].forEach((e,j)=>e.classList.toggle('active',j===selected));stats.textContent='Block: '+names[selected][0].toUpperCase()+names[selected].slice(1)}
+const player={x:0,y:2.5,z:6,vy:0,yaw:0,pitch:0,onGround:false};camera.position.set(player.x,player.y,player.z);
+const keys={};let locked=false;const ray=new THREE.Raycaster();ray.far=6;
+function look(dx,dy){player.yaw-=dx*.002;player.pitch-=dy*.002;player.pitch=Math.max(-1.45,Math.min(1.45,player.pitch));camera.rotation.order='YXZ';camera.rotation.set(player.pitch,player.yaw,0)}
+renderer.domElement.addEventListener('click',()=>{if(innerWidth>700&&!locked)renderer.domElement.requestPointerLock();else mine()});
+document.addEventListener('pointerlockchange',()=>{locked=document.pointerLockElement===renderer.domElement});
+document.addEventListener('mousemove',e=>{if(locked)look(e.movementX,e.movementY)});
+document.addEventListener('contextmenu',e=>e.preventDefault());
+renderer.domElement.addEventListener('mousedown',e=>{if(e.button===2)place()});
+function target(){camera.updateMatrixWorld();ray.setFromCamera(new THREE.Vector2(0,0),camera);return ray.intersectObjects(meshes,false)[0]}
+function mine(){const hit=target();if(hit)removeBlock(hit.object)}
+function place(){const hit=target();if(!hit)return;const p=hit.object.position.clone().add(hit.face.normal);const x=Math.round(p.x),y=Math.round(p.y),z=Math.round(p.z);if(Math.abs(x-player.x)<.8&&Math.abs(z-player.z)<.8&&y>player.y-1.8&&y<player.y+.8)return;addBlock(x,y,z,names[selected])}
+document.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if('12345'.includes(e.key))select(Number(e.key)-1);if(e.key===' ')e.preventDefault()});
+document.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.querySelectorAll('#mobile button').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
+let last=performance.now();
+function tick(now){requestAnimationFrame(tick);const dt=Math.min((now-last)/1000,.04);last=now;
+const forward=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));const right=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));const move=new THREE.Vector3();
+if(keys.w||keys.arrowup)move.add(forward);if(keys.s||keys.arrowdown)move.sub(forward);if(keys.d||keys.arrowright)move.add(right);if(keys.a||keys.arrowleft)move.sub(right);
+if(move.lengthSq())move.normalize().multiplyScalar(5*dt);player.x+=move.x;player.z+=move.z;
+if((keys[' ']||keys.space)&&player.onGround){player.vy=7;player.onGround=false}
+player.vy-=18*dt;player.y+=player.vy*dt;
+const ground=1.65;if(player.y<ground){player.y=ground;player.vy=0;player.onGround=true}
+player.x=Math.max(-12,Math.min(12,player.x));player.z=Math.max(-12,Math.min(12,player.z));
+camera.position.set(player.x,player.y,player.z);camera.rotation.order='YXZ';camera.rotation.set(player.pitch,player.yaw,0);renderer.render(scene,camera)}
+requestAnimationFrame(tick);
+document.getElementById('play').onclick=()=>{start.style.display='none';if(innerWidth>700)renderer.domElement.requestPointerLock()};
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 })();
 </script>
-</body>
-</html>
+</body></html>
