@@ -14,6 +14,9 @@ const trees=Array.from({length:42},(_,i)=>({side:i%2?1:-1,z:rand(0,2200),size:ra
 const lamps=Array.from({length:24},(_,i)=>({side:i%2?1:-1,z:i*100+rand(0,80)}));
 const traffic=Array.from({length:13},(_,i)=>({lane:rand(-.72,.72),z:rand(150,2200),color:['#b94338','#d8d4c8','#315f79','#c39a42','#42664d','#34383d'][i%6],type:i%4===0?'van':'car',speed:rand(.45,1.05)}));
 function poly(p,col){c.fillStyle=col;c.beginPath();c.moveTo(p[0][0],p[0][1]);for(let i=1;i<p.length;i++)c.lineTo(p[i][0],p[i][1]);c.closePath();c.fill()}
+function makeTexture(base,seed,count){let t=document.createElement('canvas');t.width=t.height=256;let g=t.getContext('2d');g.fillStyle=base;g.fillRect(0,0,256,256);let n=seed;function rnd(){n=(n*1664525+1013904223)>>>0;return n/4294967296}for(let i=0;i<count;i++){let x=rnd()*256,y=rnd()*256,r=.3+rnd()*2.2;g.fillStyle=rnd()>.5?'rgba(255,255,255,.10)':'rgba(0,0,0,.17)';g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()}return c.createPattern(t,'repeat')}
+const asphalt=makeTexture('#34383a',17,1900),concrete=makeTexture('#aaa79b',41,900),soil=makeTexture('#59634a',73,1200),rock=makeTexture('#756e60',99,1000);
+const cracks=Array.from({length:34},()=>({x:rand(-.9,.9),z:rand(80,1800),len:rand(12,55)}));
 function project(z,side=0){let p=1-z/2200;p=Math.max(0,p);let y=H*.39+p*p*(H*.69),road=W*(.055+p*.47);return{x:W/2+side*road,y,p,road}}
 function drawBuilding(b){let z=(b.z-distance%2400+2400)%2400;if(z>2100)return;let q=project(z,b.side*1.5),s=.18+q.p*1.35,w=W*b.w*s,h=H*b.h*s,x=q.x-w/2,y=q.y-h;const tones=['#69777a','#8b8880','#596c78','#a49c8b','#53616a'];c.fillStyle=tones[b.tone];c.fillRect(x,y,w,h);c.fillStyle='#343f45';c.fillRect(x+w*.08,y-5*s,w*.84,6*s);for(let r=0;r<b.windows;r++)for(let col=0;col<3;col++){c.fillStyle=(r+col)%4===0?'#e6c98a':'#a9c4c9';c.globalAlpha=.75;c.fillRect(x+w*(.13+col*.29),y+h*(.12+r*.105),Math.max(1,w*.12),Math.max(1,h*.035))}c.globalAlpha=1}
 function drawTree(t){let z=(t.z-distance%2200+2200)%2200;if(z>2050)return;let q=project(z,t.side*1.15),s=(.2+q.p*1.8)*t.size,x=q.x,y=q.y;c.fillStyle='#4d4033';c.fillRect(x-3*s,y-31*s,6*s,31*s);c.fillStyle='#244d37';c.beginPath();c.arc(x,y-40*s,17*s,0,Math.PI*2);c.fill();c.fillStyle='#356b43';c.beginPath();c.arc(x-8*s,y-47*s,11*s,0,Math.PI*2);c.fill();c.fillStyle='#477b4b';c.beginPath();c.arc(x+8*s,y-43*s,10*s,0,Math.PI*2);c.fill()}
@@ -26,7 +29,12 @@ poly([[0,hz],[W*.22,H*.31],[W*.4,hz],[W*.65,H*.29],[W*.82,hz],[W,hz]],'#71877d')
 c.fillStyle='#526c53';c.fillRect(0,hz,W,H-hz);
 buildings.sort((a,b)=>b.z-a.z).forEach(drawBuilding);
 poly([[W*.435,hz],[W*.565,hz],[W*1.18,H],[W*-.18,H]],'#292f33');
+c.save();c.beginPath();c.moveTo(W*.435,hz);c.lineTo(W*.565,hz);c.lineTo(W*1.18,H);c.lineTo(W*-.18,H);c.closePath();c.clip();c.globalAlpha=.62;c.fillStyle=asphalt;c.fillRect(0,hz,W,H-hz);c.globalAlpha=1;
+for(let i=0;i<cracks.length;i++){let a=cracks[i],z=(a.z-roadPos%1900+1900)%1900,q=project(z,a.x),p=q.p;if(p<.08)continue;c.strokeStyle='rgba(15,17,18,.65)';c.lineWidth=.5+p*1.6;c.beginPath();c.moveTo(q.x,q.y);c.lineTo(q.x+(i%2?1:-1)*a.len*p,q.y+8*p);c.lineTo(q.x+(i%3?-.6:.6)*a.len*p,q.y+16*p);c.stroke()}
+c.restore();
 poly([[W*.431,hz],[W*.435,hz],[W*.04,H],[0,H]],'#c0b38c');poly([[W*.565,hz],[W*.569,hz],[W,H],[W*.96,H]],'#c0b38c');
+c.save();c.globalAlpha=.75;c.fillStyle=concrete;poly([[W*.431,hz],[W*.435,hz],[W*.04,H],[0,H]],concrete);poly([[W*.565,hz],[W*.569,hz],[W,H],[W*.96,H]],concrete);c.restore();
+c.save();c.globalAlpha=.65;c.fillStyle=soil;c.fillRect(0,hz,W,H-hz);c.restore();
 for(let i=0;i<22;i++){let z=(i*105-roadPos%2310+2310)%2310,q=project(z);let y=q.y,ww=1+q.p*3;c.fillStyle='#e7dfbd';c.fillRect(W/2-ww/2,y,ww,Math.max(2,q.p*45))}
 for(let i=0;i<28;i++){let z=(i*85-roadPos%2380+2380)%2380,q=project(z);let x=W/2+steer*q.road*.16;c.fillStyle='#d0c6a1';c.fillRect(x-q.road*.72,q.y,Math.max(1,q.p*3),Math.max(2,q.p*25))}
 lamps.forEach(drawLamp);trees.forEach(drawTree);traffic.sort((a,b)=>b.z-a.z).forEach(drawCar);
