@@ -1,44 +1,74 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Pixel Dash</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Highway Rider — Motorcycle Game</title>
 <style>
-:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at 50% 15%,#26345e,#101426 65%);font-family:system-ui,sans-serif;color:#f4f6ff;padding:20px}.wrap{width:min(900px,100%)}header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}h1{margin:0;font-size:clamp(1.7rem,5vw,2.6rem);letter-spacing:2px}h1 span{color:#7cf7d4}.stats{display:flex;gap:10px}.pill{background:#ffffff12;border:1px solid #ffffff24;border-radius:12px;padding:8px 13px;font-weight:700}.gamebox{position:relative;border:1px solid #ffffff30;border-radius:18px;overflow:hidden;box-shadow:0 25px 80px #0008;background:#151d38}canvas{display:block;width:100%;height:auto;image-rendering:pixelated;touch-action:manipulation}.overlay{position:absolute;inset:0;display:grid;place-items:center;background:#0c1226a8;text-align:center;padding:20px}.panel{max-width:440px;background:#151e3af2;border:1px solid #ffffff2b;padding:25px;border-radius:18px}.panel h2{font-size:2rem;margin:0 0 8px}.panel p{color:#c5cce5;line-height:1.5}.btn{border:0;border-radius:12px;background:#7cf7d4;color:#10182c;font-weight:900;font-size:1rem;padding:12px 22px;cursor:pointer}.hint{text-align:center;color:#aeb9d8;font-size:.9rem;margin:13px 0}.hidden{display:none!important}button:focus-visible{outline:3px solid white;outline-offset:3px}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(145deg,#101827,#202b43);color:#fff;font-family:system-ui,Arial,sans-serif;display:grid;place-items:center;padding:16px}.game{width:min(520px,100%);text-align:center}h1{margin:4px 0;color:#ffd166;letter-spacing:2px}p{margin:6px 0 12px;color:#cbd5e1}.hud{display:flex;justify-content:space-between;background:#0b1220;padding:10px 16px;border-radius:12px 12px 0 0;font-weight:700}canvas{display:block;width:100%;height:auto;background:#253b32;border:3px solid #52647d;border-radius:0 0 12px 12px;touch-action:none}.controls{display:flex;justify-content:center;gap:16px;margin:14px 0}.controls button,#start{border:0;border-radius:12px;padding:13px 24px;background:#ffd166;color:#172033;font-size:18px;font-weight:800;cursor:pointer;touch-action:manipulation}.controls button{min-width:100px;background:#263852;color:white;border:1px solid #64748b}.help{font-size:13px;color:#aebbd0}#overlay{position:relative;margin-top:-230px;height:0;pointer-events:none}#message{display:inline-block;background:#111c2ddd;padding:14px 20px;border-radius:14px;pointer-events:auto}#start{font-size:15px;padding:10px 18px;margin-top:8px}@media(max-height:700px){body{padding:8px}.game{width:min(440px,100%) }#overlay{margin-top:-195px}}
 </style>
 </head>
-<body><main class="wrap">
-<header><h1>PIXEL <span>DASH</span></h1><div class="stats"><div class="pill">SCORE <b id="score">0</b></div><div class="pill">BEST <b id="best">0</b></div></div></header>
-<div class="gamebox"><canvas id="game" width="900" height="420" aria-label="Pixel Dash endless runner game"></canvas>
-<div class="overlay" id="overlay"><div class="panel"><h2 id="title">Ready, runner?</h2><p id="message">Jump over the blocks, keep your speed, and chase a new high score.</p><button class="btn" id="start">START GAME</button></div></div></div>
-<p class="hint">SPACE / ↑ / CLICK / TAP to jump · Avoid the blocks · Press R to restart</p>
+<body>
+<main class="game">
+<h1>🏍️ HIGHWAY RIDER</h1>
+<p>Dodge traffic. Ride as far as you can!</p>
+<div class="hud"><span>🏁 DISTANCE: <b id="score">0</b> m</span><span>⭐ BEST: <b id="best">0</b> m</span></div>
+<canvas id="game" width="480" height="640" aria-label="Motorcycle racing game"></canvas>
+<div id="overlay"><div id="message"><div id="status">Ready to ride?</div><button id="start">START ENGINE</button></div></div>
+<div class="controls"><button id="left">⬅ LEFT</button><button id="right">RIGHT ➡</button></div>
+<div class="help">Keyboard: ← → or A / D · Mobile: tap the buttons · Avoid the cars!</div>
 </main>
 <script>
-(()=>{const c=document.getElementById('game'),ctx=c.getContext('2d'),scoreEl=document.getElementById('score'),bestEl=document.getElementById('best'),overlay=document.getElementById('overlay'),title=document.getElementById('title'),message=document.getElementById('message'),startBtn=document.getElementById('start');
-const W=c.width,H=c.height,floor=350;let player,obstacles,particles,score,best=Number(localStorage.getItem('pixelDashBest')||0),speed,frame,running,dead,clouds;
+(() => {
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const scoreEl=document.getElementById('score'),bestEl=document.getElementById('best'),statusEl=document.getElementById('status'),startBtn=document.getElementById('start'),overlay=document.getElementById('overlay');
+const W=480,H=640,lanes=[145,240,335];
+let player={lane:1,x:240,y:520},traffic=[],score=0,best=Number(localStorage.getItem('highwayRiderBest')||0),running=false,gameOver=false,roadOffset=0,last=0,spawn=0,speed=260;
 bestEl.textContent=best;
-function reset(){player={x:115,y:floor-42,w:34,h:42,vy:0,ground:true};obstacles=[];particles=[];score=0;speed=6;frame=0;clouds=[{x:160,y:85,s:1},{x:470,y:130,s:.7},{x:760,y:70,s:1.2}];running=true;dead=false;scoreEl.textContent='0';overlay.classList.add('hidden');}
-function jump(){if(!running){if(dead)reset();else reset();}if(player.ground){player.vy=-14.5;player.ground=false;}}
-function end(){running=false;dead=true;best=Math.max(best,score);localStorage.setItem('pixelDashBest',best);bestEl.textContent=best;title.textContent='RUN OVER!';message.textContent='You scored '+score+'. Best score: '+best+'. Ready for another run?';startBtn.textContent='PLAY AGAIN';overlay.classList.remove('hidden');}
-function rect(x,y,w,h,color){ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),w,h)}
-function draw(){let g=ctx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#202d55');g.addColorStop(1,'#34446a');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
-ctx.fillStyle='#ffffff12';for(const cl of clouds){rect(cl.x,cl.y,55*cl.s,10*cl.s,'#ffffff22');rect(cl.x+12*cl.s,cl.y-9*cl.s,25*cl.s,10*cl.s,'#ffffff22')}
-ctx.fillStyle='#17213b';ctx.beginPath();ctx.moveTo(0,300);ctx.lineTo(160,210);ctx.lineTo(330,300);ctx.lineTo(510,205);ctx.lineTo(730,300);ctx.lineTo(900,220);ctx.lineTo(900,420);ctx.lineTo(0,420);ctx.fill();
-rect(0,floor,W,70,'#111a30');rect(0,floor,W,5,'#7cf7d4');for(let x=-(frame*speed%55);x<W;x+=55)rect(x,floor+27,28,4,'#405071');
-if(player){rect(player.x+5,player.y+player.h,28,5,'#0005');rect(player.x,player.y,player.w,player.h,'#7cf7d4');rect(player.x+7,player.y+8,7,7,'#14213a');rect(player.x+23,player.y+8,5,5,'#14213a');rect(player.x+8,player.y+28,19,5,'#39c6ac');}
-for(const o of obstacles){rect(o.x,o.y,o.w,o.h,'#ff718b');rect(o.x+5,o.y+6,7,7,'#ffe0e7');rect(o.x+o.w-9,o.y+6,5,7,'#ffe0e7')}
-for(const p of particles){rect(p.x,p.y,4,4,p.color)}
-ctx.fillStyle='#fff';ctx.font='bold 16px system-ui';ctx.fillText('DASH MODE',22,30);
+function rounded(x,y,w,h,r,color){ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function bike(x,y,color='#ffca3a'){
+ ctx.save();ctx.translate(x,y);
+ ctx.fillStyle='#101820';ctx.beginPath();ctx.ellipse(0,-18,8,15,0,0,Math.PI*2);ctx.fill();
+ ctx.beginPath();ctx.ellipse(0,18,8,15,0,0,Math.PI*2);ctx.fill();
+ rounded(-12,-23,24,47,8,color);rounded(-8,-8,16,17,5,'#202b3a');
+ ctx.fillStyle='#dff7ff';ctx.fillRect(-5,-20,10,5);
+ ctx.strokeStyle='#d9e4ef';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-17,-25);ctx.lineTo(17,-25);ctx.stroke();
+ ctx.fillStyle='#f7f7f7';ctx.beginPath();ctx.arc(0,-2,5,0,Math.PI*2);ctx.fill();
+ ctx.restore();
 }
-function update(){if(!running)return;frame++;score=Math.floor(frame/6);scoreEl.textContent=score;speed=Math.min(12,6+score/180);
-player.vy+=.72;player.y+=player.vy;if(player.y+player.h>=floor){player.y=floor-player.h;player.vy=0;player.ground=true}
-if(frame%Math.max(42,Math.floor(92-speed*3))===0){let h=28+Math.random()*30;obstacles.push({x:W+10,y:floor-h,w:22+Math.random()*18,h})}
-for(const o of obstacles)o.x-=speed;obstacles=obstacles.filter(o=>o.x+o.w>0);
-for(const o of obstacles){if(player.x+player.w-6>o.x&&player.x+6<o.x+o.w&&player.y+player.h-4>o.y){end();break}}
-for(const cl of clouds){cl.x-=speed*.18;if(cl.x<-90)cl.x=W+30}
+function car(x,y,color){
+ rounded(x-19,y-34,38,68,9,color);rounded(x-14,y-23,28,19,5,'#bde0fe');rounded(x-14,y+5,28,16,4,'#355070');
+ ctx.fillStyle='#fff1a8';ctx.fillRect(x-16,y-32,8,5);ctx.fillRect(x+8,y-32,8,5);
+ ctx.fillStyle='#ff595e';ctx.fillRect(x-16,y+27,8,5);ctx.fillRect(x+8,y+27,8,5);
 }
-function loop(){update();draw();requestAnimationFrame(loop)}
-function action(){if(!running){reset();return}jump()}
-startBtn.addEventListener('click',()=>{reset()});c.addEventListener('pointerdown',()=>{if(running)jump()});document.addEventListener('keydown',e=>{if(['Space','ArrowUp','KeyW'].includes(e.code)){e.preventDefault();if(!e.repeat)action()}if(e.code==='KeyR')reset()});reset();loop();
+function drawRoad(){
+ ctx.fillStyle='#28734b';ctx.fillRect(0,0,W,H);
+ ctx.fillStyle='#343b48';ctx.fillRect(75,0,330,H);
+ ctx.fillStyle='#f4f1de';ctx.fillRect(70,0,5,H);ctx.fillRect(405,0,5,H);
+ ctx.strokeStyle='#e9ecef';ctx.lineWidth=5;ctx.setLineDash([35,28]);ctx.lineDashOffset=-roadOffset;
+ ctx.beginPath();ctx.moveTo(192,0);ctx.lineTo(192,H);ctx.moveTo(288,0);ctx.lineTo(288,H);ctx.stroke();ctx.setLineDash([]);
+ for(let y=-30+(roadOffset%80);y<H;y+=80){ctx.fillStyle='#d9e2ec';ctx.fillRect(78,y,8,35);ctx.fillRect(394,y,8,35)}
+}
+function draw(){
+ ctx.clearRect(0,0,W,H);drawRoad();
+ traffic.forEach(t=>car(t.x,t.y,t.color));
+ bike(player.x,player.y);
+ const vignette=ctx.createLinearGradient(0,0,0,H);vignette.addColorStop(0,'#00000012');vignette.addColorStop(1,'#00000035');ctx.fillStyle=vignette;ctx.fillRect(0,0,W,H);
+}
+function reset(){player={lane:1,x:lanes[1],y:520};traffic=[];score=0;speed=260;spawn=0;roadOffset=0;gameOver=false;scoreEl.textContent='0';}
+function start(){reset();running=true;overlay.style.display='none';last=performance.now();requestAnimationFrame(loop)}
+function end(){running=false;gameOver=true;best=Math.max(best,Math.floor(score));localStorage.setItem('highwayRiderBest',best);bestEl.textContent=best;statusEl.textContent='CRASH! Distance: '+Math.floor(score)+' m';startBtn.textContent='RIDE AGAIN';overlay.style.display='block';draw()}
+function move(dir){if(!running)return;player.lane=Math.max(0,Math.min(2,player.lane+dir));player.x=lanes[player.lane]}
+function loop(now){if(!running)return;const dt=Math.min((now-last)/1000,.04);last=now;score+=dt*speed/12;speed=Math.min(430,260+score*.22);roadOffset=(roadOffset+speed*dt)%80;spawn-=dt;
+ if(spawn<=0){const lane=Math.floor(Math.random()*3);if(!traffic.some(t=>t.lane===lane&&t.y<145))traffic.push({lane,x:lanes[lane],y:-55,color:['#ef476f','#4cc9f0','#f77f00','#9b5de5'][Math.floor(Math.random()*4)]});spawn=Math.max(.48,1.05-score/900)}
+ traffic.forEach(t=>t.y+=speed*dt);traffic=traffic.filter(t=>t.y<H+60);
+ for(const t of traffic){if(t.lane===player.lane&&Math.abs(t.y-player.y)<57){end();return}}
+ scoreEl.textContent=Math.floor(score);draw();requestAnimationFrame(loop)}
+document.addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','a','A','d','D',' '].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft'||e.key.toLowerCase()==='a')move(-1);if(e.key==='ArrowRight'||e.key.toLowerCase()==='d')move(1);if((e.key===' '||e.key==='Enter')&&!running)start()});
+document.getElementById('left').addEventListener('pointerdown',()=>move(-1));document.getElementById('right').addEventListener('pointerdown',()=>move(1));
+startBtn.addEventListener('click',start);
+draw();
 })();
-</script></body></html>
+</script>
+</body>
+</html>
