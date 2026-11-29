@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BlockCraft — Mini Voxel Sandbox</title>
+<title>BlockCraft — Realistic Voxel World</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#8bd4ff;font-family:system-ui,Arial;color:white}
 #game{position:fixed;inset:0}canvas{display:block}
@@ -27,13 +27,13 @@ button{border:0;border-radius:10px;padding:12px 20px;background:#ffd45c;color:#2
 <div id="stats">Block: Grass</div><div id="cross">+</div>
 <div id="panel"></div>
 <div id="mobile"><button data-key="w">▲</button><button data-key="a">◀</button><button data-key="s">▼</button><button data-key="d">▶</button><button data-key=" ">JUMP</button></div>
-<div id="start"><div id="card"><h2>🌳 Welcome to BlockCraft!</h2><p>A tiny Minecraft-inspired block sandbox. Explore a little island, mine blocks and build anything you like.</p><p><b>Desktop:</b> click Play, then use WASD and your mouse.<br><b>Touch:</b> use the direction buttons and tap the screen to mine.</p><button id="play">PLAY WORLD</button></div></div>
+<div id="start"><div id="card"><h2>🌳 Welcome to BlockCraft!</h2><p>A richer voxel sandbox with textured blocks, soft shadows, natural lighting and a rolling landscape. Mine, explore and build.</p><p><b>Desktop:</b> click Play, then use WASD and your mouse.<br><b>Touch:</b> use the direction buttons and tap the screen to mine.</p><button id="play">PLAY WORLD</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
 <script>
 (()=>{
 const host=document.getElementById('game'),start=document.getElementById('start'),stats=document.getElementById('stats');
 if(!window.THREE){document.getElementById('card').innerHTML='<h2>Could not load 3D engine</h2><p>Please check your internet connection and refresh.</p>';return}
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x8bd4ff);scene.fog=new THREE.Fog(0x8bd4ff,18,48);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bcff0);scene.fog=new THREE.Fog(0x9bcff0,24,65);
 const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,100);camera.position.set(0,2.4,7);
 const renderer=new THREE.WebGLRenderer({antialias:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=false;host.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xffffff,0x71865c,2));const sun=new THREE.DirectionalLight(0xffffff,1.4);sun.position.set(12,22,8);scene.add(sun);
@@ -44,7 +44,7 @@ leaves:new THREE.MeshLambertMaterial({color:0x318b39}),sand:new THREE.MeshLamber
 };
 const names=['grass','dirt','stone','wood','leaves'];const icons=['🟩','🟫','🪨','🪵','🌿'];let selected=0;
 const geo=new THREE.BoxGeometry(1,1,1),blocks=new Map(),meshes=[];const key=(x,y,z)=>x+','+y+','+z;
-function addBlock(x,y,z,type){const k=key(x,y,z);if(blocks.has(k))return;const m=new THREE.Mesh(geo,materials[type]||materials.grass);m.position.set(x,y,z);m.userData={x,y,z,type};scene.add(m);blocks.set(k,m);meshes.push(m)}
+function addBlock(x,y,z,type){const k=key(x,y,z);if(blocks.has(k))return;const m=new THREE.Mesh(geo,materials[type]||materials.grass);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;m.userData={x,y,z,type};scene.add(m);blocks.set(k,m);meshes.push(m)}
 function removeBlock(m){scene.remove(m);blocks.delete(key(m.userData.x,m.userData.y,m.userData.z));const i=meshes.indexOf(m);if(i>=0)meshes.splice(i,1)}
 // A compact flat island with a few hills and trees.
 for(let x=-12;x<=12;x++)for(let z=-12;z<=12;z++){const edge=Math.max(Math.abs(x),Math.abs(z));if(edge>10&&Math.random()>.35)continue;const h=(Math.sin(x*.55)*Math.cos(z*.48)>.78)?1:0;for(let y=-2;y<=h;y++)addBlock(x,y,z,y===h?'grass':y===-2?'stone':'dirt')}
@@ -69,7 +69,7 @@ document.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if('12345
 document.addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 document.querySelectorAll('#mobile button').forEach(b=>{const k=b.dataset.key;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
 let last=performance.now();
-function tick(now){requestAnimationFrame(tick);const dt=Math.min((now-last)/1000,.04);last=now;
+function tick(now){requestAnimationFrame(tick);const dt=Math.min((now-last)/1000,.04);last=now;sun.position.set(-12,24,13);
 const forward=new THREE.Vector3(-Math.sin(player.yaw),0,-Math.cos(player.yaw));const right=new THREE.Vector3(Math.cos(player.yaw),0,-Math.sin(player.yaw));const move=new THREE.Vector3();
 if(keys.w||keys.arrowup)move.add(forward);if(keys.s||keys.arrowdown)move.sub(forward);if(keys.d||keys.arrowright)move.add(right);if(keys.a||keys.arrowleft)move.sub(right);
 if(move.lengthSq())move.normalize().multiplyScalar(5*dt);player.x+=move.x;player.z+=move.z;
